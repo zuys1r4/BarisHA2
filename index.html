@@ -6,180 +6,199 @@
   <title>IPTV Web Player</title>
   <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
   <style>
-    body {
-      margin: 0;
-      font-family: Arial, sans-serif;
-      background: #000;
-      color: #fff;
-      display: flex;
-      height: 100vh;
-      overflow: hidden;
+    :root{
+      --bg:#000; --panel:#111; --muted:#bbb; --card:#1a1a1a; --white:#fff; --border:#2a2a2a;
     }
-    .sidebar {
-      width: 250px;
-      background: #111;
-      display: flex;
-      flex-direction: column;
-      padding: 10px;
-    }
-    .sidebar input {
-      padding: 8px;
-      margin-bottom: 10px;
-      border: none;
-      border-radius: 5px;
-      outline: none;
-    }
-    .sidebar .group {
-      padding: 10px;
-      cursor: pointer;
-      border-bottom: 1px solid #333;
-    }
-    .sidebar .group:hover, .sidebar .group.active {
-      background: #fff;
-      color: #000;
-    }
-    .main {
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-    }
-    header {
-      padding: 10px;
-      background: #111;
-      text-align: center;
-      font-weight: bold;
-      color: #fff;
-    }
-    .channels {
-      flex: 1;
-      overflow-y: auto;
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-      gap: 10px;
-      padding: 10px;
-      background: #000;
-    }
-    .channel {
-      background: #222;
-      border-radius: 10px;
-      text-align: center;
-      cursor: pointer;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      align-items: center;
-      padding: 10px;
-      transition: 0.2s;
-    }
-    .channel:hover {
-      background: #fff;
-      color: #000;
-    }
-    .channel img {
-      max-width: 100%;
-      height: 80px;
-      object-fit: contain;
-      margin-bottom: 8px;
-      border-radius: 6px;
-      background: #fff;
-      padding: 4px;
-    }
-    video {
-      width: 100%;
-      height: 40vh;
-      background: #000;
-    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,Arial,sans-serif;background:var(--bg);color:var(--white);display:flex;overflow:hidden}
+
+    /* SOL MENÜ */
+    .sidebar{width:270px;background:var(--panel);display:flex;flex-direction:column;border-right:1px solid var(--border)}
+    .side-head{padding:12px 12px;border-bottom:1px solid var(--border);display:flex;gap:8px;align-items:center}
+    .side-head input{flex:1;padding:10px;border-radius:10px;border:1px solid var(--border);background:#0c0c0c;color:#fff}
+    .groups{overflow:auto;min-height:0}
+    .group{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border-bottom:1px solid var(--border);cursor:pointer}
+    .group:hover,.group.active{background:#fff;color:#000}
+    .count{opacity:.8;font-size:12px}
+
+    /* SAĞ ANA BÖLÜM */
+    .main{flex:1;display:flex;flex-direction:column;min-width:0}
+
+    /* ÜST BAR: M3U GİRİŞİ */
+    .topbar{display:flex;gap:8px;align-items:center;padding:12px;border-bottom:1px solid var(--border);background:var(--panel)}
+    .topbar .title{font-weight:800;margin-right:8px}
+    .topbar input[type=text]{flex:1;min-width:140px;padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:#0c0c0c;color:#fff}
+    .btn{appearance:none;border:1px solid var(--border);background:#0c0c0c;color:#fff;padding:10px 12px;border-radius:10px;cursor:pointer}
+    .btn.primary{background:#fff;color:#000;border-color:#fff}
+    .status{margin-left:8px;color:var(--muted);font-size:12px}
+    input[type=file]{display:none}
+    label.btn{display:inline-flex;align-items:center;gap:6px}
+
+    /* OYNATICI + KANAL GRID */
+    .player{background:#000}
+    video{width:100%;height:42vh;background:#000;outline:none}
+    .grid{flex:1;overflow:auto;padding:12px;display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));background:#000}
+    .card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;align-items:center;cursor:pointer;transition:.15s}
+    .card:hover{background:#fff;color:#000}
+    .logo{width:100%;height:90px;border-radius:8px;display:grid;place-items:center;background:#fff;color:#000;overflow:hidden}
+    .logo img{width:100%;height:100%;object-fit:contain}
+    .name{font-weight:700;text-align:center}
+    .meta{font-size:12px;opacity:.8}
+    @media (max-width:900px){.sidebar{width:230px} .grid{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}}
   </style>
 </head>
 <body>
-  <div class="sidebar">
-    <input type="text" id="search" placeholder="Kanal ara..." />
-    <div id="groups"></div>
-  </div>
-  <div class="main">
-    <header>IPTV Web Player</header>
-    <video id="video" controls playsinline></video>
-    <div class="channels" id="channels"></div>
-  </div>
-<script>
-let ALL = [];
-let hls;
+  <!-- SOL: KATEGORİLER -->
+  <aside class="sidebar">
+    <div class="side-head">
+      <input id="groupSearch" type="text" placeholder="Kategorilerde ara" />
+    </div>
+    <div id="groupList" class="groups"></div>
+  </aside>
 
+  <!-- SAĞ: ÜST BAR + PLAYER + GRID -->
+  <main class="main">
+    <div class="topbar">
+      <div class="title">IPTV Web Player</div>
+      <input id="m3uUrl" type="text" placeholder="M3U URL yapıştır (raw GitHub linkleri otomatik jsDelivr olur)" />
+      <button id="btnLoad" class="btn primary">Yükle</button>
+      <label for="fileInput" class="btn">Dosya</label>
+      <input id="fileInput" type="file" accept=".m3u,.m3u8,.txt" />
+      <button id="btnPaste" class="btn">Yapıştır</button>
+      <span id="status" class="status"></span>
+    </div>
+
+    <section class="player">
+      <video id="video" controls playsinline></video>
+    </section>
+
+    <section id="grid" class="grid"></section>
+  </main>
+
+<script>
+let ALL = []; // tüm kanallar
+let FILTER = {group:"", q:""};
+let hls=null;
+
+function setStatus(msg){ document.getElementById('status').textContent = msg||''; }
+
+// RAW -> jsDelivr
 function rawToJsDelivr(url){
-  if(!url.includes("raw.githubusercontent")) return url;
-  const u = new URL(url);
-  const parts = u.pathname.split('/').filter(Boolean);
-  const user = parts[0];
-  const repo = parts[1];
-  const branch = parts[2]==='refs' ? parts[4] : parts[2];
-  const path = parts.slice(parts[2]==='refs'?5:3).join('/');
-  return `https://cdn.jsdelivr.net/gh/${user}/${repo}@${branch}/${path}`;
+  if(!/raw\.githubusercontent\.com/.test(url)) return url;
+  try{
+    const u = new URL(url);
+    const p = u.pathname.split('/').filter(Boolean);
+    const user=p[0], repo=p[1];
+    let branch, idx;
+    if(p[2]==='refs' && p[3]==='heads'){ branch=p[4]; idx=5; }
+    else { branch=p[2]; idx=3; }
+    const path = p.slice(idx).join('/');
+    return `https://cdn.jsdelivr.net/gh/${user}/${repo}@${branch}/${path}`;
+  }catch{ return url; }
 }
 
+// Basit M3U parser
 function parseM3U(text){
-  const lines = text.split(/\r?\n/);
-  const out = [];
-  let last = null;
-  for(let line of lines){
-    if(line.startsWith('#EXTINF')){
-      const name = line.split(',').pop().trim();
-      const logoMatch = line.match(/tvg-logo="(.*?)"/);
-      const groupMatch = line.match(/group-title="(.*?)"/);
-      last = {name, logo: logoMatch?logoMatch[1]:"", group: groupMatch?groupMatch[1]:"Genel"};
-    } else if(line && !line.startsWith('#')){
-      if(last){ last.url=line; out.push(last); last=null; }
+  const out=[]; let last=null;
+  const attr=/(\w[\w-]*)\s*=\s*"([^"]*)"/g;
+  for(const line of text.split(/\r?\n/)){
+    const s=line.trim(); if(!s) continue;
+    if(s.startsWith('#EXTINF')){
+      const m={}; let t; while((t=attr.exec(s))){ m[t[1]]=t[2]; }
+      const name = s.includes(',') ? s.split(',').pop().trim() : '';
+      last = { name, group: (m['group-title']||'Genel'), logo: (m['tvg-logo']||''), attrs:m };
+    }else if(!s.startsWith('#')){
+      if(last){ out.push({...last, url:s}); last=null; }
     }
   }
   return out;
 }
 
-function renderChannels(){
-  const search = document.getElementById('search').value.toLowerCase();
-  const container = document.getElementById('channels');
-  container.innerHTML = '';
-  ALL.filter(c=>c.name.toLowerCase().includes(search)).forEach(ch=>{
-    const div = document.createElement('div');
-    div.className = 'channel';
-    div.onclick = ()=> play(ch);
+function render(){
+  // Grubu ve aramayı uygula
+  const q = FILTER.q.toLocaleLowerCase('tr');
+  const g = FILTER.group;
+  const filtered = ALL.filter(ch=>{
+    const okQ = !q || `${ch.name} ${ch.group}`.toLocaleLowerCase('tr').includes(q);
+    const okG = !g || ch.group===g;
+    return okQ && okG;
+  });
+  // Grid
+  const grid=document.getElementById('grid');
+  grid.innerHTML='';
+  const frag=document.createDocumentFragment();
+  filtered.forEach(ch=>{
+    const card=document.createElement('div'); card.className='card'; card.onclick=()=>play(ch);
+    const logo=document.createElement('div'); logo.className='logo';
+    if(ch.logo){ const img=new Image(); img.src=ch.logo; logo.appendChild(img); } else { logo.textContent='LOGO'; }
+    const name=document.createElement('div'); name.className='name'; name.textContent=ch.name||'Bilinmeyen Kanal';
+    const meta=document.createElement('div'); meta.className='meta'; meta.textContent=ch.group||'Genel';
+    card.append(logo,name,meta); frag.appendChild(card);
+  });
+  grid.appendChild(frag);
 
-    if(ch.logo){
-      const img = document.createElement('img');
-      img.src = ch.logo;
-      div.appendChild(img);
-    }
-    const name = document.createElement('div');
-    name.textContent = ch.name;
-    div.appendChild(name);
-
-    container.appendChild(div);
+  // Gruplar
+  const groupsEl=document.getElementById('groupList');
+  const counts = {};
+  for(const c of ALL){ counts[c.group] = (counts[c.group]||0)+1; }
+  const groups=[['TÜMÜ', ALL.length], ...Object.entries(counts).sort((a,b)=>a[0].localeCompare(b[0],'tr'))];
+  groupsEl.innerHTML='';
+  groups.forEach(([name,count])=>{
+    const row=document.createElement('div'); row.className='group'+(FILTER.group===(name==='TÜMÜ'?'':name)?' active':'');
+    const left=document.createElement('div'); left.textContent=name;
+    const right=document.createElement('div'); right.className='count'; right.textContent=count;
+    row.append(left,right);
+    row.onclick=()=>{ FILTER.group = (name==='TÜMÜ'?'':name); render(); };
+    groupsEl.appendChild(row);
   });
 }
 
+function destroyHls(){ if(hls){ try{hls.destroy();}catch{} hls=null; } }
+function isHls(u){ return /\.m3u8(\?|$)/i.test(u); }
 function play(ch){
-  const video = document.getElementById('video');
-  if(hls){ hls.destroy(); hls=null; }
-  if(Hls.isSupported() && ch.url.includes('.m3u8')){
-    hls = new Hls();
-    hls.loadSource(ch.url);
-    hls.attachMedia(video);
-  } else {
-    video.src = ch.url;
-  }
-  video.play();
+  const v=document.getElementById('video');
+  destroyHls(); v.pause();
+  if(Hls.isSupported() && isHls(ch.url)){
+    hls=new Hls({enableWorker:true,lowLatencyMode:true});
+    hls.loadSource(ch.url); hls.attachMedia(v);
+  }else{ v.src=ch.url; }
+  v.play().catch(()=>{});
 }
 
-async function loadM3U(url){
-  const fixed = rawToJsDelivr(url);
-  const res = await fetch(fixed);
-  const text = await res.text();
-  ALL = parseM3U(text);
-  renderChannels();
+async function loadFromUrl(raw){
+  try{
+    setStatus('Yükleniyor…');
+    const url = rawToJsDelivr(raw.trim());
+    const res = await fetch(url, {cache:'no-store'});
+    if(!res.ok) throw new Error('HTTP '+res.status);
+    const text = await res.text();
+    ALL = parseM3U(text);
+    FILTER.q=''; FILTER.group='';
+    document.getElementById('groupSearch').value='';
+    render();
+    setStatus(`${ALL.length} kanal yüklendi`);
+    saveRecent(url);
+  }catch(e){ console.error(e); setStatus('Yüklenemedi (CORS/URL/biçim).'); }
 }
 
-// Örnek test için çağır
-// loadM3U('M3U_URL_HERE');
+function loadFromText(txt){ ALL=parseM3U(txt); FILTER.q=''; FILTER.group=''; render(); setStatus(`${ALL.length} kanal (yapıştırıldı)`); }
+function loadFromFile(file){ const r=new FileReader(); r.onload=e=>loadFromText(String(e.target.result||'')); r.readAsText(file); }
 
-document.getElementById('search').addEventListener('input', renderChannels);
+// recent (basit)
+function saveRecent(u){ try{ const k='recentPlaylists'; const a=JSON.parse(localStorage.getItem(k)||'[]'); if(!a.includes(u)) a.unshift(u); localStorage.setItem(k, JSON.stringify(a.slice(0,8))); }catch{} }
+
+// EVENTS
+const $ = id=>document.getElementById(id);
+$('btnLoad').onclick = ()=>{ const u=$('m3uUrl').value.trim(); if(!u) return setStatus('M3U URL gir'); loadFromUrl(u); };
+$('m3uUrl').addEventListener('keydown', e=>{ if(e.key==='Enter') $('btnLoad').click(); });
+$('fileInput').addEventListener('change', e=>{ const f=e.target.files?.[0]; if(f) loadFromFile(f); });
+$('btnPaste').onclick = async ()=>{ try{ const t=await navigator.clipboard.readText(); if(t) loadFromText(t); else setStatus('Panoda metin yok'); }catch{ setStatus('Pano izni gerekli'); } };
+$('groupSearch').addEventListener('input', e=>{ FILTER.q=e.target.value||''; render(); });
+
+// Sürükle-bırak
+window.addEventListener('dragover', e=>{ e.preventDefault(); });
+window.addEventListener('drop', e=>{ e.preventDefault(); const f=e.dataTransfer?.files?.[0]; if(f) loadFromFile(f); });
 </script>
 </body>
 </html>
